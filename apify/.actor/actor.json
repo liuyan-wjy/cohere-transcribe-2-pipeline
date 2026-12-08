@@ -1,9 +1,12 @@
 {
   "actorSpecification": 1,
   "name": "cohere-transcribe-2-diarize-srt",
-  "title": "Cohere Transcribe 2.0 + Speaker Diarization & SRT/VTT Generator",
-  "description": "Transcribe long audio or video URLs in 14 languages using Apache-2.0 Cohere Transcribe 2.0 / Nano with verbatim vs clean modes, 10ms word timestamps, speaker labels, and downloadable SRT/VTT/JSON.",
+  "title": "Cohere Transcribe 2.0 Audio/Video to Text, Diarization & SRT",
+  "description": "Batch transcribe audio and video URLs in 14 languages using Apache-2.0 Cohere Transcribe 2.0 & 450M Nano. Supports Verbatim vs. Clean modes, 10 ms word timestamps, SpeechBrain/pyannote speaker labels, and SRT/VTT/JSON exports.",
   "version": "1.0",
+  "minMemoryMbytes": 4096,
+  "maxMemoryMbytes": 16384,
   "input": "./input_schema.json",
+  "output": "./output_schema.json",
   "dockerfile": "../Dockerfile"
 }

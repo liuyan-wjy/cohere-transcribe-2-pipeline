@@ -1,0 +1,18 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Cohere Transcribe 2.0 Transcription Outputs",
+  "description": "Structured transcripts in the default dataset plus downloadable SRT/VTT subtitle files in the key-value store.",
+  "type": "object",
+  "properties": {
+    "transcripts": {
+      "type": "string",
+      "title": "Transcripts Dataset",
+      "template": "{{links.apiDefaultDatasetUrl}}/items"
+    },
+    "subtitles": {
+      "type": "string",
+      "title": "SRT & VTT Subtitle Files",
+      "template": "{{links.apiDefaultKeyValueStoreUrl}}/keys"
+    }
+  }
+}

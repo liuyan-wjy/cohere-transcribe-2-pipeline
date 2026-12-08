@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import os
 import sys
 import tempfile
@@ -65,6 +66,12 @@ async def main() -> None:
                         "wordCount": len(result["words"]),
                     }
                 )
+                # Pay-Per-Event hook: bills per transcribed audio minute when PPE is enabled in Apify Store.
+                try:
+                    billed_minutes = max(1, math.ceil(float(result["duration_seconds"] or 0) / 60.0))
+                    await Actor.charge(event_name="audio-minute-transcribed", count=billed_minutes)
+                except Exception as charge_err:
+                    Actor.log.debug(f"PPE charge skipped: {charge_err}")
             finally:
                 if os.path.exists(local_path):
                     os.unlink(local_path)
