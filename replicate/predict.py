@@ -8,7 +8,7 @@ from typing import Any
 from cog import BasePredictor, Input, Path
 
 sys.path.insert(0, os.path.dirname(__file__))
-from pipeline import CohereTranscribePipeline, SUPPORTED_LANGUAGES  # noqa: E402
+from pipeline import CohereTranscribePipeline  # noqa: E402
 
 
 class Predictor(BasePredictor):
@@ -39,7 +39,10 @@ class Predictor(BasePredictor):
         ),
         language: str = Input(
             description="Spoken language ISO code, or 'auto' for automatic detection across 14 languages",
-            choices=["auto", *SUPPORTED_LANGUAGES],
+            choices=[
+                "auto", "ar", "de", "el", "en", "es", "fr", "it",
+                "ja", "ko", "nl", "pl", "pt", "vi", "zh",
+            ],
             default="auto",
         ),
         transcript_mode: str = Input(
