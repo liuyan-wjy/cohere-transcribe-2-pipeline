@@ -1,0 +1,9 @@
+{
+  "actorSpecification": 1,
+  "name": "cohere-transcribe-2-diarize-srt",
+  "title": "Cohere Transcribe 2.0 + Speaker Diarization & SRT/VTT Generator",
+  "description": "Transcribe long audio or video URLs in 14 languages using Apache-2.0 Cohere Transcribe 2.0 / Nano with verbatim vs clean modes, 10ms word timestamps, speaker labels, and downloadable SRT/VTT/JSON.",
+  "version": "1.0",
+  "input": "./input_schema.json",
+  "dockerfile": "../Dockerfile"
+}

@@ -1,0 +1,62 @@
+{
+  "title": "Cohere Transcribe 2.0 Audio/Video Transcription Input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "mediaUrls": {
+      "title": "Audio or Video URLs",
+      "type": "array",
+      "description": "Direct public URLs to MP3, WAV, M4A, OGG, MP4, or WebM files.",
+      "editor": "stringList",
+      "prefill": [
+        "https://huggingface.co/datasets/hf-internal-testing/dummy-audio-samples/resolve/main/bcn_weather.mp3"
+      ]
+    },
+    "modelVariant": {
+      "title": "Model Variant",
+      "type": "string",
+      "default": "CohereLabs/cohere-transcribe-2.0-nano",
+      "enum": [
+        "CohereLabs/cohere-transcribe-2.0-nano",
+        "CohereLabs/cohere-transcribe-2.0"
+      ],
+      "description": "Use 450M Nano for fast CPU/budget runs, or 2B for maximum accuracy on GPU."
+    },
+    "language": {
+      "title": "Spoken Language",
+      "type": "string",
+      "default": "auto",
+      "enum": ["auto", "en", "pt", "es", "it", "de", "fr", "nl", "pl", "el", "zh", "ja", "ko", "vi", "ar"],
+      "description": "Language ISO code or 'auto' for automatic detection."
+    },
+    "transcriptMode": {
+      "title": "Transcript Mode",
+      "type": "string",
+      "default": "clean",
+      "enum": ["clean", "verbatim"],
+      "description": "'verbatim' retains spoken fillers (uh, um) and repetitions; 'clean' removes them."
+    },
+    "diarize": {
+      "title": "Speaker Diarization",
+      "type": "string",
+      "default": "none",
+      "enum": ["none", "speechbrain", "pyannote"],
+      "description": "Attach speaker labels using Apache-2.0 SpeechBrain ECAPA-TDNN or pyannote 3.1."
+    },
+    "numSpeakers": {
+      "title": "Expected Speakers (0 = auto)",
+      "type": "integer",
+      "default": 0,
+      "minimum": 0,
+      "maximum": 20
+    },
+    "hfToken": {
+      "title": "Hugging Face Token (pyannote only)",
+      "type": "string",
+      "isSecret": true,
+      "editor": "textfield",
+      "description": "Only needed when Speaker Diarization is set to 'pyannote'."
+    }
+  },
+  "required": ["mediaUrls"]
+}

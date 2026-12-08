@@ -1,0 +1,46 @@
+services:
+  # Option 1: Full-feature Transformers GPU server (10ms timestamps, Verbatim/Clean, SRT/VTT, Diarization)
+  cohere-transcribe-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - COHERE_MODEL_ID=${COHERE_MODEL_ID:-CohereLabs/cohere-transcribe-2.0}
+      - HF_TOKEN=${HF_TOKEN:-}
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # Option 2: High-throughput vLLM OpenAI-compatible server (profile: vllm)
+  # Usage: docker compose --profile vllm up cohere-transcribe-vllm
+  cohere-transcribe-vllm:
+    image: vllm/vllm-openai:latest
+    profiles: ["vllm"]
+    ports:
+      - "8001:8000"
+    command:
+      - CohereLabs/cohere-transcribe-2.0-vllm
+      - --max-num-seqs
+      - "64"
+      - --gpu-memory-utilization
+      - "0.88"
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+volumes:
+  hf_cache:

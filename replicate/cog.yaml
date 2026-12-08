@@ -1,0 +1,20 @@
+build:
+  gpu: true
+  cuda: "12.4"
+  python_version: "3.12"
+  system_packages:
+    - "ffmpeg"
+    - "git"
+    - "libsndfile1"
+  python_packages:
+    - "torch>=2.5.0"
+    - "torchaudio>=2.5.0"
+    - "soundfile>=0.12.1"
+    - "numpy>=1.26.0"
+    - "scikit-learn>=1.5.0"
+    - "speechbrain>=1.0.2"
+    - "pyannote.audio>=3.3.0"
+  run:
+    - pip install "transformers[torch,audio] @ git+https://github.com/huggingface/transformers"
+
+predict: "predict.py:Predictor"

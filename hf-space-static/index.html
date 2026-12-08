@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cohere Transcribe 2.0 Nano — 100% In-Browser Verbatim vs Clean</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #121a2e;
+      --surface-2: #18233d;
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(900px 420px at 12% -10%, rgba(56, 189, 248, 0.14), transparent 60%),
+        radial-gradient(800px 420px at 88% 0%, rgba(52, 211, 153, 0.12), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 28px 20px 64px; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .badge {
+      font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .badge.green { background: rgba(52, 211, 153, 0.12); color: var(--green); border-color: rgba(52, 211, 153, 0.25); }
+    h1 { font-size: clamp(24px, 3.6vw, 34px); line-height: 1.2; margin: 0 0 10px; letter-spacing: -0.02em; }
+    .lead { color: var(--muted); font-size: 15px; margin: 0 0 22px; max-width: 780px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px; margin-bottom: 18px;
+    }
+    .controls { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; }
+    @media (max-width: 700px) { .controls { grid-template-columns: 1fr; } }
+    select, input[type="file"] {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 12px; font-size: 14px; width: 100%;
+    }
+    button {
+      background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; border: 0;
+      border-radius: 10px; padding: 10px 16px; font-size: 14px; font-weight: 600;
+      cursor: pointer; transition: opacity 0.15s; white-space: nowrap;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    }
+    button.recording { background: #dc2626; }
+    .progress-wrap { margin-top: 14px; display: none; }
+    .progress-bar { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--green)); transition: width 0.2s; }
+    .status { font-size: 13px; color: var(--muted); margin-top: 8px; min-height: 20px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 760px) { .grid-2 { grid-template-columns: 1fr; } }
+    .box-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 8px; }
+    .transcript-box {
+      min-height: 120px; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px; font-size: 15px; white-space: pre-wrap;
+    }
+    .diff-box {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px; font-size: 15px; line-height: 1.85;
+    }
+    .mark-del { background: rgba(251, 191, 36, 0.22); color: #fde68a; padding: 1px 5px; border-radius: 4px; }
+    .mark-add { background: rgba(56, 189, 248, 0.2); color: #bae6fd; padding: 1px 5px; border-radius: 4px; }
+    .cta {
+      display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between;
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.14), rgba(52, 211, 153, 0.1));
+      border: 1px solid rgba(56, 189, 248, 0.3); border-radius: var(--radius); padding: 18px 20px;
+    }
+    .cta a {
+      display: inline-block; background: #fff; color: #0b1020; font-weight: 700;
+      padding: 10px 16px; border-radius: 10px; text-decoration: none; font-size: 14px;
+    }
+    .links { font-size: 13px; color: var(--muted); margin-top: 22px; display: flex; flex-wrap: wrap; gap: 14px; }
+    .links a { color: var(--accent); text-decoration: none; }
+    .links a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="badge-row">
+      <span class="badge green">100% Browser-Local · Audio Never Leaves Device</span>
+      <span class="badge">Cohere Transcribe 2.0 Nano (450M · INT8 ONNX)</span>
+      <span class="badge">Apache 2.0 · 14 Languages</span>
+    </div>
+    <h1>Cohere Transcribe 2.0 Nano — Verbatim vs Clean Studio</h1>
+    <p class="lead">
+      Runs <code>CohereLabs/cohere-transcribe-2.0-nano</code> (via <code>Masterx/cohere-transcribe-2.0-nano-ONNX</code>) completely inside your browser with ONNX Runtime Web. Encodes your clip once, then decodes both <strong>Verbatim</strong> (keeps spoken fillers like <em>uh/um</em> and repetitions) and <strong>Clean</strong> side by side.
+    </p>
+
+    <div class="card">
+      <div class="controls">
+        <div>
+          <strong style="font-size:15px;">Step 1 · Load Nano INT8 Weights (~641 MB, cached once in browser)</strong>
+          <div id="statusText" class="status">Not loaded yet. Zero server requests after weights cache locally.</div>
+        </div>
+        <button id="loadBtn">Load Local Model</button>
+        <button id="sampleBtn" class="secondary">Run Built-in Filler Clip</button>
+      </div>
+      <div id="progressWrap" class="progress-wrap">
+        <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="box-label">Step 2 · Upload or Record Audio (MP3 / WAV / M4A / OGG / WebM)</div>
+      <div class="controls">
+        <input id="fileInput" type="file" accept="audio/*,video/*" />
+        <select id="langSelect" aria-label="Spoken language">
+          <option value="auto">Auto-detect (14 languages)</option>
+          <option value="en">English (en)</option>
+          <option value="pt">Portuguese (pt)</option>
+          <option value="es">Spanish (es)</option>
+          <option value="it">Italian (it)</option>
+          <option value="de">German (de)</option>
+          <option value="fr">French (fr)</option>
+          <option value="zh">Chinese / Mandarin (zh)</option>
+          <option value="ja">Japanese (ja)</option>
+          <option value="ko">Korean (ko)</option>
+          <option value="nl">Dutch (nl)</option>
+          <option value="pl">Polish (pl)</option>
+          <option value="el">Greek (el)</option>
+          <option value="vi">Vietnamese (vi)</option>
+          <option value="ar">Arabic (ar)</option>
+        </select>
+        <div style="display:flex;gap:8px;">
+          <button id="micBtn" class="secondary">Record Mic</button>
+          <button id="runBtn" disabled>Compare Modes</button>
+        </div>
+      </div>
+      <audio id="audioPlayer" controls style="width:100%;margin-top:12px;display:none;"></audio>
+    </div>
+
+    <div class="card">
+      <div class="box-label">Verbatim vs Clean Diff · <span class="mark-del">Amber = fillers/repetitions preserved in Verbatim</span> · <span class="mark-add">Blue = normalized in Clean</span></div>
+      <div id="diffBox" class="diff-box">
+        <em>Example preview (from Cohere's Barcelona weather clip):</em><br />
+        Yesterday it was, <span class="mark-del">uh,</span> 35 degrees in Barcelona, but today the temperature will go <span class="mark-del">go</span> down to minus, <span class="mark-del">uh,</span> 20 degrees.
+      </div>
+      <div class="grid-2" style="margin-top:16px;">
+        <div>
+          <div class="box-label">Verbatim Mode (as spoken)</div>
+          <div id="verbatimBox" class="transcript-box">Waiting for audio…</div>
+        </div>
+        <div>
+          <div class="box-label">Clean Mode (dictation-ready)</div>
+          <div id="cleanBox" class="transcript-box">Waiting for audio…</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cta">
+      <div style="max-width:650px;">
+        <div style="font-weight:700;font-size:16px;margin-bottom:4px;">Need multi-hour recordings, 10ms SRT/VTT/DOCX exports, or speaker labels?</div>
+        <div style="font-size:13.5px;color:var(--muted);">
+          Browser WASM is great for private short clips, while <strong>VoceText</strong> handles up to 10-hour audio &amp; video files (extracting audio locally before upload), interactive click-to-seek editing, and watermark-free TXT/DOCX/SRT/VTT exports — free 10 min/day with no sign-up.
+        </div>
+      </div>
+      <a href="https://vocetext.com" target="_blank" rel="noopener">Try VoceText Free →</a>
+    </div>
+
+    <div class="links">
+      <a href="https://vocetext.com/blog/cohere-transcribe-2-vs-whisper-benchmark" target="_blank" rel="noopener">📊 Public Cohere Transcribe 2.0 vs Whisper Benchmark</a>
+      <a href="https://github.com/liuyan-wjy/cohere-transcribe-2-pipeline" target="_blank" rel="noopener">💻 Docker / vLLM / Replicate / Apify Open-Source Repo</a>
+      <a href="https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano" target="_blank" rel="noopener">🤗 CohereLabs/cohere-transcribe-2.0-nano</a>
+      <a href="https://huggingface.co/Masterx/cohere-transcribe-2.0-nano-ONNX" target="_blank" rel="noopener">⚙️ Masterx INT8 ONNX Weights</a>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      loadNanoBrowserModel,
+      isModelReady,
+      compareVerbatimAndCleanInBrowser,
+    } from "./browser_nano.js";
+
+    const loadBtn = document.getElementById("loadBtn");
+    const sampleBtn = document.getElementById("sampleBtn");
+    const runBtn = document.getElementById("runBtn");
+    const micBtn = document.getElementById("micBtn");
+    const fileInput = document.getElementById("fileInput");
+    const langSelect = document.getElementById("langSelect");
+    const statusText = document.getElementById("statusText");
+    const progressWrap = document.getElementById("progressWrap");
+    const progressFill = document.getElementById("progressFill");
+    const verbatimBox = document.getElementById("verbatimBox");
+    const cleanBox = document.getElementById("cleanBox");
+    const diffBox = document.getElementById("diffBox");
+    const audioPlayer = document.getElementById("audioPlayer");
+
+    let currentBuffer = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+
+    function escapeHtml(s) {
+      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function computeWordDiffHtml(verbatim, clean) {
+      const a = verbatim.split(/\s+/).filter(Boolean);
+      const b = clean.split(/\s+/).filter(Boolean);
+      const m = a.length, n = b.length;
+      const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+      for (let i = m - 1; i >= 0; i--) {
+        for (let j = n - 1; j >= 0; j--) {
+          if (a[i].toLowerCase() === b[j].toLowerCase()) dp[i][j] = dp[i + 1][j + 1] + 1;
+          else dp[i][j] = Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+      }
+      const out = [];
+      let i = 0, j = 0;
+      while (i < m || j < n) {
+        if (i < m && j < n && a[i].toLowerCase() === b[j].toLowerCase()) {
+          out.push(escapeHtml(a[i]));
+          i++; j++;
+        } else if (i < m && (j === n || dp[i + 1][j] >= dp[i][j + 1])) {
+          out.push(`<span class="mark-del">${escapeHtml(a[i])}</span>`);
+          i++;
+        } else {
+          out.push(`<span class="mark-add">${escapeHtml(b[j])}</span>`);
+          j++;
+        }
+      }
+      return out.join(" ");
+    }
+
+    async function ensureLoaded() {
+      if (isModelReady()) return;
+      loadBtn.disabled = true;
+      progressWrap.style.display = "block";
+      try {
+        await loadNanoBrowserModel(({ pct, note }) => {
+          progressFill.style.width = `${pct}%`;
+          statusText.textContent = note;
+        });
+        loadBtn.textContent = "Model Ready ✓";
+        if (currentBuffer) runBtn.disabled = false;
+      } catch (err) {
+        statusText.textContent = `Error loading model: ${err.message}`;
+        loadBtn.disabled = false;
+        throw err;
+      }
+    }
+
+    async function runComparison() {
+      if (!currentBuffer) return;
+      await ensureLoaded();
+      runBtn.disabled = true;
+      sampleBtn.disabled = true;
+      verbatimBox.textContent = "Running Verbatim pass…";
+      cleanBox.textContent = "Waiting for Clean pass…";
+      try {
+        const res = await compareVerbatimAndCleanInBrowser(currentBuffer, {
+          language: langSelect.value,
+          onStatus: (s) => (statusText.textContent = s),
+          onVerbatimPartial: (t) => (verbatimBox.textContent = t),
+          onCleanPartial: (t) => (cleanBox.textContent = t),
+        });
+        verbatimBox.textContent = res.verbatim || "(empty)";
+        cleanBox.textContent = res.clean || "(empty)";
+        diffBox.innerHTML = computeWordDiffHtml(res.verbatim, res.clean);
+        statusText.textContent = `Done: ${res.duration}s audio → both Verbatim & Clean decoded locally in ${res.elapsedSec}s (${res.chunks} chunk${res.chunks > 1 ? "s" : ""}).`;
+      } catch (err) {
+        statusText.textContent = `Transcription error: ${err.message}`;
+      } finally {
+        runBtn.disabled = false;
+        sampleBtn.disabled = false;
+      }
+    }
+
+    loadBtn.addEventListener("click", () => ensureLoaded());
+
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      currentBuffer = await file.arrayBuffer();
+      audioPlayer.src = URL.createObjectURL(file);
+      audioPlayer.style.display = "block";
+      runBtn.disabled = !isModelReady();
+      statusText.textContent = `Selected "${file.name}" (${(file.size / 1048576).toFixed(2)} MB). ${isModelReady() ? "Ready to compare." : "Click Load Local Model first."}`;
+    });
+
+    sampleBtn.addEventListener("click", async () => {
+      const sampleUrl = "https://huggingface.co/datasets/hf-internal-testing/dummy-audio-samples/resolve/main/bcn_weather.mp3";
+      statusText.textContent = "Fetching public Barcelona weather filler clip…";
+      const resp = await fetch(sampleUrl);
+      const blob = await resp.blob();
+      currentBuffer = await blob.arrayBuffer();
+      audioPlayer.src = URL.createObjectURL(blob);
+      audioPlayer.style.display = "block";
+      langSelect.value = "en";
+      await runComparison();
+    });
+
+    micBtn.addEventListener("click", async () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        micBtn.textContent = "Record Mic";
+        micBtn.classList.remove("recording");
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordedChunks = [];
+      mediaRecorder = new MediaRecorder(stream);
+      mediaRecorder.ondataavailable = (e) => { if (e.data.size) recordedChunks.push(e.data); };
+      mediaRecorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(recordedChunks, { type: "audio/webm" });
+        currentBuffer = await blob.arrayBuffer();
+        audioPlayer.src = URL.createObjectURL(blob);
+        audioPlayer.style.display = "block";
+        runBtn.disabled = !isModelReady();
+        statusText.textContent = "Microphone clip ready. Click Compare Modes.";
+      };
+      mediaRecorder.start();
+      micBtn.textContent = "Stop Recording";
+      micBtn.classList.add("recording");
+      statusText.textContent = "Recording from microphone…";
+    });
+
+    runBtn.addEventListener("click", () => runComparison());
+  </script>
+</body>
+</html>

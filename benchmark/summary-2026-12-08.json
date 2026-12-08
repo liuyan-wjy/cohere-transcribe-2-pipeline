@@ -1,0 +1,274 @@
+{
+  "benchmarkDate": "2026-12-08",
+  "hardware": {
+    "gpu": "NVIDIA Tesla T4 (15.64 GB VRAM)",
+    "runtime": "Google Colab Pro+ (Python 3.13.16, PyTorch 2.14.1+cu130, Transformers 5.28.0.dev0)",
+    "dtype": "float16 (T4 lacks native bfloat16)",
+    "chunking": "Silence-aware 120s segments (Sample 1) / 180s segments (Sample 2) with internal 35s auto-splitting"
+  },
+  "scorer": "VoceText deterministic Word-level Levenshtein WER & optimal 1-to-1 speaker attribution (spikes/benchmark/score.ts); MER for ZH-EN code-switching; CER for FLEURS zh/ja/ko",
+  "baselineReference": "/benchmarks/2026-11-23/summary.json",
+  "sample1_lancaster_accented_2spk": {
+    "durationSeconds": 213.0,
+    "refWords": 556,
+    "refTurns": 13,
+    "runs": {
+      "cohere_transcribe_2_0_clean": {
+        "model": "CohereLabs/cohere-transcribe-2.0",
+        "mode": "clean",
+        "elapsedSeconds": 13.475,
+        "rtfx": 15.81,
+        "peakVramMb": 4856.2,
+        "wer": 0.1367,
+        "edits": 76,
+        "substitutions": 29,
+        "insertions": 32,
+        "deletions": 15,
+        "timedWords": 554
+      },
+      "cohere_transcribe_2_0_verbatim": {
+        "model": "CohereLabs/cohere-transcribe-2.0",
+        "mode": "verbatim",
+        "elapsedSeconds": 14.061,
+        "rtfx": 15.15,
+        "peakVramMb": 4857.0,
+        "wer": 0.1277,
+        "edits": 71,
+        "substitutions": 24,
+        "insertions": 44,
+        "deletions": 3,
+        "timedWords": 599
+      },
+      "cohere_transcribe_2_0_plus_speechbrain_2spk": {
+        "model": "CohereLabs/cohere-transcribe-2.0 + speechbrain/spkrec-ecapa-voxceleb (cosine agglomerative, n=2)",
+        "mode": "clean + Apache-2.0 diarization",
+        "asrSeconds": 13.475,
+        "diarizationSeconds": 5.184,
+        "totalSeconds": 18.659,
+        "wer": 0.1367,
+        "edits": 76,
+        "speakerWordErrorRate": 0.0277,
+        "wrongSpeakerWords": 15,
+        "matchedWords": 541,
+        "detectedTurns": 9
+      },
+      "cohere_transcribe_2_0_nano_clean": {
+        "model": "CohereLabs/cohere-transcribe-2.0-nano",
+        "mode": "clean",
+        "elapsedSeconds": 5.684,
+        "rtfx": 37.47,
+        "peakVramMb": 1424.8,
+        "wer": 0.1637,
+        "edits": 91,
+        "substitutions": 50,
+        "insertions": 29,
+        "deletions": 12,
+        "timedWords": 552
+      },
+      "cohere_transcribe_2_0_nano_verbatim": {
+        "model": "CohereLabs/cohere-transcribe-2.0-nano",
+        "mode": "verbatim",
+        "elapsedSeconds": 6.29,
+        "rtfx": 33.86,
+        "peakVramMb": 1425.0,
+        "wer": 0.1619,
+        "edits": 90,
+        "substitutions": 41,
+        "insertions": 45,
+        "deletions": 4,
+        "timedWords": 598
+      },
+      "whisper_large_v3_turbo_same_t4": {
+        "model": "openai/whisper-large-v3-turbo",
+        "elapsedSeconds": 27.458,
+        "rtfx": 7.76,
+        "peakVramMb": 5312.4,
+        "wer": 0.1511,
+        "edits": 84,
+        "substitutions": 34,
+        "insertions": 34,
+        "deletions": 16
+      }
+    }
+  },
+  "sample2_nasa_24m": {
+    "durationSeconds": 1444.42,
+    "auditedRefWords": 768,
+    "runs": {
+      "cohere_transcribe_2_0_clean": {
+        "model": "CohereLabs/cohere-transcribe-2.0",
+        "mode": "clean (with 10ms word timestamps)",
+        "elapsedSeconds": 66.722,
+        "rtfx": 21.65,
+        "peakVramMb": 5291.8,
+        "combinedWer": 0.0599,
+        "edits": 46,
+        "substitutions": 11,
+        "insertions": 31,
+        "deletions": 4,
+        "timedWords": 3011,
+        "windows": {
+          "win1": {
+            "wer": 0.0302,
+            "edits": 8,
+            "substitutions": 1,
+            "insertions": 5,
+            "deletions": 2
+          },
+          "win2": {
+            "wer": 0.0622,
+            "edits": 14,
+            "substitutions": 0,
+            "insertions": 12,
+            "deletions": 2
+          },
+          "win3": {
+            "wer": 0.0863,
+            "edits": 24,
+            "substitutions": 10,
+            "insertions": 14,
+            "deletions": 0
+          }
+        }
+      },
+      "cohere_transcribe_2_0_verbatim": {
+        "model": "CohereLabs/cohere-transcribe-2.0",
+        "mode": "verbatim",
+        "elapsedSeconds": 71.259,
+        "rtfx": 20.27,
+        "peakVramMb": 5041.1,
+        "combinedWer": 0.082,
+        "edits": 63,
+        "substitutions": 8,
+        "insertions": 53,
+        "deletions": 2,
+        "windows": {
+          "win1": {
+            "wer": 0.0415,
+            "edits": 11
+          },
+          "win2": {
+            "wer": 0.0978,
+            "edits": 22
+          },
+          "win3": {
+            "wer": 0.1079,
+            "edits": 30
+          }
+        }
+      },
+      "cohere_transcribe_2_0_nano_clean": {
+        "model": "CohereLabs/cohere-transcribe-2.0-nano",
+        "mode": "clean (with 10ms word timestamps)",
+        "elapsedSeconds": 25.918,
+        "rtfx": 55.73,
+        "peakVramMb": 1845.7,
+        "combinedWer": 0.0612,
+        "edits": 47,
+        "substitutions": 10,
+        "insertions": 30,
+        "deletions": 7,
+        "timedWords": 3006,
+        "windows": {
+          "win1": {
+            "wer": 0.0415,
+            "edits": 11
+          },
+          "win2": {
+            "wer": 0.0622,
+            "edits": 14
+          },
+          "win3": {
+            "wer": 0.0791,
+            "edits": 22
+          }
+        }
+      },
+      "cohere_transcribe_2_0_nano_verbatim": {
+        "model": "CohereLabs/cohere-transcribe-2.0-nano",
+        "mode": "verbatim",
+        "elapsedSeconds": 25.977,
+        "rtfx": 55.6,
+        "peakVramMb": 1643.3,
+        "combinedWer": 0.0859,
+        "edits": 66,
+        "substitutions": 10,
+        "insertions": 52,
+        "deletions": 4
+      },
+      "whisper_large_v3_turbo_same_t4": {
+        "model": "openai/whisper-large-v3-turbo (batch=16, chunk_length_s=30)",
+        "elapsedSeconds": 149.193,
+        "rtfx": 9.68,
+        "peakVramMb": 8992.9,
+        "combinedWer": 0.0508,
+        "edits": 39,
+        "substitutions": 13,
+        "insertions": 12,
+        "deletions": 14,
+        "windows": {
+          "win1": {
+            "wer": 0.0642,
+            "edits": 17
+          },
+          "win2": {
+            "wer": 0.0444,
+            "edits": 10
+          },
+          "win3": {
+            "wer": 0.0432,
+            "edits": 12
+          }
+        }
+      }
+    }
+  },
+  "multilingual_stress_suite_5_langs": {
+    "languages": ["en", "pt", "es", "it", "de"],
+    "conditions": ["clean", "noisy", "phone", "fast"],
+    "totalClips": 20,
+    "totalRefWords": 644,
+    "cohere_transcribe_2_0_wer": 0.0,
+    "cohere_transcribe_2_0_errors": 0,
+    "cohere_transcribe_2_0_nano_wer": 0.0016,
+    "cohere_transcribe_2_0_nano_errors": 1,
+    "nano_only_error": "es-fast: cumple -> cubre",
+    "silenceGapHallucinations": {
+      "cohere_transcribe_2_0": 0,
+      "cohere_transcribe_2_0_nano": 0
+    }
+  },
+  "code_switching_zh_en_ascend": {
+    "dataset": "CAiRE/ASCEND (test split, first 15 mixed Mandarin-English clips)",
+    "license": "CC BY-SA 4.0",
+    "refTokens": 179,
+    "metric": "Mixed Error Rate (MER: Chinese chars + English words)",
+    "cohere_transcribe_2_0_auto_mer": 0.2458,
+    "cohere_transcribe_2_0_zh_mer": 0.2291,
+    "cohere_transcribe_2_0_nano_auto_mer": 0.3464,
+    "cohere_transcribe_2_0_nano_zh_mer": 0.324,
+    "whisper_large_v3_turbo_auto_mer": 0.3296
+  },
+  "cjk_fleurs_test": {
+    "dataset": "google/fleurs (test split, 8 clips per language)",
+    "metric": "Character Error Rate (CER)",
+    "zh": {
+      "refChars": 301,
+      "cohere_2_0": 0.0432,
+      "cohere_2_0_nano": 0.0664,
+      "whisper_large_v3_turbo": 0.0565
+    },
+    "ja": {
+      "refChars": 366,
+      "cohere_2_0": 0.0219,
+      "cohere_2_0_nano": 0.0601,
+      "whisper_large_v3_turbo": 0.0546
+    },
+    "ko": {
+      "refChars": 346,
+      "cohere_2_0": 0.0173,
+      "cohere_2_0_nano": 0.0231,
+      "whisper_large_v3_turbo": 0.0462
+    }
+  }
+}

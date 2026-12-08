@@ -1,0 +1,8 @@
+apify>=2.0.0
+torch>=2.5.0
+torchaudio>=2.5.0
+soundfile>=0.12.1
+numpy>=1.26.0
+scikit-learn>=1.5.0
+speechbrain>=1.0.2
+transformers[torch,audio] @ git+https://github.com/huggingface/transformers

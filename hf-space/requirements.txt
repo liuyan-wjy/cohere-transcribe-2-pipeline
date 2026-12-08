@@ -1,0 +1,6 @@
+gradio>=5.25.0,<6.0.0
+torch>=2.5.0
+torchaudio>=2.5.0
+soundfile>=0.12.1
+numpy>=1.26.0
+transformers[torch,audio] @ git+https://github.com/huggingface/transformers
