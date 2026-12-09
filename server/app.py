@@ -10,6 +10,7 @@ Adds what raw model weights omit:
 from __future__ import annotations
 
 import os
+import re
 import tempfile
 from typing import Literal
 
@@ -48,7 +49,8 @@ async def create_transcription(
     diarize: DiarizationBackend = Form(default="none"),
     num_speakers: int | None = Form(default=None),
 ):
-    suffix = os.path.splitext(file.filename or "audio.wav")[1] or ".wav"
+    raw_suffix = os.path.splitext(file.filename or "audio.wav")[1].lower()
+    suffix = raw_suffix if re.fullmatch(r"\.[a-z0-9]{1,8}", raw_suffix) else ".wav"
     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
         tmp.write(await file.read())
         tmp_path = tmp.name
@@ -69,12 +71,16 @@ async def create_transcription(
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)
 
+    headers = {
+        "X-Alignment-Status": str(result.get("alignment_status", "unknown")),
+        "X-Alignment-Language": str(result.get("alignment_language", "auto")),
+    }
     if response_format == "text":
-        return PlainTextResponse(result["text"])
+        return PlainTextResponse(result["text"], headers=headers)
     if response_format == "srt":
-        return PlainTextResponse(result["srt"], media_type="application/x-subrip")
+        return PlainTextResponse(result["srt"], media_type="application/x-subrip", headers=headers)
     if response_format == "vtt":
-        return PlainTextResponse(result["vtt"], media_type="text/vtt")
+        return PlainTextResponse(result["vtt"], media_type="text/vtt", headers=headers)
     if response_format == "json":
-        return JSONResponse({"text": result["text"]})
-    return JSONResponse(result)
+        return JSONResponse({"text": result["text"]}, headers=headers)
+    return JSONResponse(result, headers=headers)

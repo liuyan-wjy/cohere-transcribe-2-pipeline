@@ -1,0 +1,20 @@
+name: Pipeline Unit Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile-check all Python files
+        run: |
+          python3 -m py_compile server/pipeline.py server/app.py apify/pipeline.py apify/src/main.py replicate/pipeline.py replicate/predict.py hf-space/app.py tests/test_pipeline.py
+      - name: Run pipeline regression test suite
+        run: python3 -m unittest discover -s tests -v

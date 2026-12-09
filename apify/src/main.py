@@ -4,14 +4,28 @@ from __future__ import annotations
 import asyncio
 import math
 import os
+import shutil
 import sys
 import tempfile
+import urllib.parse
 import urllib.request
 
 from apify import Actor
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from pipeline import CohereTranscribePipeline
+
+USER_AGENT = "VoceText-Cohere-Transcribe-Actor/1.1"
+DOWNLOAD_TIMEOUT_SECONDS = 120
+
+
+def download_media(url: str, dest_path: str) -> None:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ValueError(f"Unsupported media URL scheme (only http/https allowed): {url}")
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=DOWNLOAD_TIMEOUT_SECONDS) as resp, open(dest_path, "wb") as out:
+        shutil.copyfileobj(resp, out)
 
 
 async def main() -> None:
@@ -37,7 +51,7 @@ async def main() -> None:
             with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
                 local_path = tmp.name
             try:
-                urllib.request.urlretrieve(url, local_path)
+                download_media(url, local_path)
                 result = pipe.transcribe_file(
                     local_path,
                     language=None if language == "auto" else language,
@@ -56,6 +70,10 @@ async def main() -> None:
                         "sourceUrl": url,
                         "model": result["model"],
                         "language": result["language"],
+                        "alignmentLanguage": result["alignment_language"],
+                        "alignmentStatus": result["alignment_status"],
+                        "unalignedWordCount": result["unaligned_word_count"],
+                        "alignmentErrors": result["alignment_errors"],
                         "transcriptMode": result["transcript_mode"],
                         "diarizer": result["diarizer"],
                         "durationSeconds": result["duration_seconds"],

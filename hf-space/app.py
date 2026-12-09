@@ -59,11 +59,18 @@ def get_model():
             else (torch.float16 if device == "cuda" else torch.float32)
         )
         _PROCESSOR = AutoProcessor.from_pretrained(MODEL_ID)
-        _MODEL = AutoModelForSpeechSeq2Seq.from_pretrained(
-            MODEL_ID,
-            torch_dtype=dtype,
-            device_map="auto" if device == "cuda" else None,
-        )
+        try:
+            _MODEL = AutoModelForSpeechSeq2Seq.from_pretrained(
+                MODEL_ID,
+                dtype=dtype,
+                device_map="auto" if device == "cuda" else None,
+            )
+        except TypeError:
+            _MODEL = AutoModelForSpeechSeq2Seq.from_pretrained(
+                MODEL_ID,
+                torch_dtype=dtype,
+                device_map="auto" if device == "cuda" else None,
+            )
         if device != "cuda":
             _MODEL.to(device)
         _MODEL.eval()
@@ -91,45 +98,153 @@ def load_trimmed_16k(audio_path: str) -> tuple[str, float]:
 
 
 def _fmt_ts(sec: float, sep: str) -> str:
-    sec = max(0.0, float(sec))
-    h = int(sec // 3600)
-    m = int((sec % 3600) // 60)
-    s = int(sec % 60)
-    ms = int(round((sec - int(sec)) * 1000))
-    if ms == 1000:
-        s += 1
-        ms = 0
+    total_ms = int(round(max(0.0, float(sec)) * 1000))
+    h, rem = divmod(total_ms, 3_600_000)
+    m, rem = divmod(rem, 60_000)
+    s, ms = divmod(rem, 1000)
     return f"{h:02d}:{m:02d}:{s:02d}{sep}{ms:03d}"
 
 
-def words_to_subtitles(words: list[dict], max_chars: int = 42, max_dur: float = 5.0) -> tuple[str, str]:
-    cues: list[tuple[float, float, str]] = []
-    cur: list[dict] = []
-    for w in words:
-        txt = (w.get("text") or "").strip()
-        ts = w.get("timestamp")
-        if not txt or not ts or ts[0] is None or ts[1] is None:
+def _infer_align_lang(text: str) -> str | None:
+    if not text or not text.strip():
+        return None
+    has_kana = has_hanzi = has_hangul = has_arabic = has_greek = False
+    for ch in text:
+        cp = ord(ch)
+        if (0x3040 <= cp <= 0x30FF) or (0x31F0 <= cp <= 0x31FF) or (0xFF66 <= cp <= 0xFF9F):
+            has_kana = True
+        elif (0x4E00 <= cp <= 0x9FFF) or (0x3400 <= cp <= 0x4DBF):
+            has_hanzi = True
+        elif (0xAC00 <= cp <= 0xD7AF):
+            has_hangul = True
+        elif (0x0600 <= cp <= 0x06FF):
+            has_arabic = True
+        elif (0x0370 <= cp <= 0x03FF):
+            has_greek = True
+    if has_kana:
+        return "ja"
+    if has_hanzi and not has_hangul:
+        return "zh"
+    if has_hangul:
+        return "ko"
+    if has_arabic:
+        return "ar"
+    if has_greek:
+        return "el"
+    return None
+
+
+def _is_cjk_char(ch: str) -> bool:
+    cp = ord(ch)
+    return (0x4E00 <= cp <= 0x9FFF) or (0x3400 <= cp <= 0x4DBF) or (0x3040 <= cp <= 0x30FF)
+
+
+def _join_tokens(tokens: list[str]) -> str:
+    out = ""
+    for raw in tokens:
+        tok = raw.strip()
+        if not tok:
             continue
-        if cur:
-            joined = " ".join(x["text"].strip() for x in cur + [w])
-            if (
-                len(joined) > max_chars
-                or (ts[1] - cur[0]["timestamp"][0]) > max_dur
-                or cur[-1]["text"].strip().endswith((".", "?", "!"))
-            ):
-                cues.append((cur[0]["timestamp"][0], cur[-1]["timestamp"][1], " ".join(x["text"].strip() for x in cur)))
-                cur = [w]
+        if not out:
+            out = tok
+        elif tok[0] in ".,!?;:)]}%'\"，。！？；：、）》」』" or (_is_cjk_char(out[-1]) and _is_cjk_char(tok[0])):
+            out += tok
+        else:
+            out += " " + tok
+    return out
+
+
+def words_to_subtitles(
+    aligned_entry: dict | list[dict],
+    fallback_text: str = "",
+    duration_sec: float = 0.0,
+    max_chars: int = 42,
+    max_dur: float = 5.0,
+) -> tuple[str, str, int]:
+    entry = aligned_entry if isinstance(aligned_entry, dict) else {"chunks": aligned_entry, "unaligned_words": []}
+    raw_chunks = entry.get("chunks") or []
+    raw_unaligned = entry.get("unaligned_words") or []
+    total_slots = len(raw_chunks) + len(raw_unaligned)
+    ordered: list[tuple[str, float | None, float | None]] = [("", None, None)] * total_slots
+    overflow: list[tuple[str, float | None, float | None]] = []
+    for item in raw_unaligned:
+        txt = str(item.get("text") or "").strip()
+        if not txt:
+            continue
+        idx = item.get("index")
+        if isinstance(idx, int) and 0 <= idx < total_slots and ordered[idx][0] == "":
+            ordered[idx] = (txt, None, None)
+        else:
+            overflow.append((txt, None, None))
+    it = iter(raw_chunks)
+    for pos in range(total_slots):
+        if ordered[pos][0] != "":
+            continue
+        w = next(it, None)
+        if w is None:
+            break
+        txt = str(w.get("text") or "").strip()
+        ts = w.get("timestamp")
+        if isinstance(ts, (tuple, list)) and len(ts) >= 2 and ts[0] is not None and ts[1] is not None:
+            ordered[pos] = (txt, max(0.0, float(ts[0])), max(float(ts[0]), float(ts[1])))
+        else:
+            ordered[pos] = (txt, None, None)
+    ordered = [x for x in (ordered + overflow) if x[0]]
+    aligned_idx = [i for i, (_, st, en) in enumerate(ordered) if st is not None and en is not None]
+
+    timed: list[tuple[str, float, float]] = []
+    hi = max(0.0, float(duration_sec))
+    if not aligned_idx:
+        clean_fb = fallback_text.strip()
+        if not clean_fb:
+            return "", "", 0
+        cues = [(0.0, hi, clean_fb)]
+    else:
+        resolved: list[tuple[str, float, float] | None] = [
+            (tok, st, en) if (st is not None and en is not None) else None
+            for tok, st, en in ordered
+        ]
+        i = 0
+        while i < len(resolved):
+            if resolved[i] is not None:
+                i += 1
                 continue
-        cur.append(w)
-    if cur:
-        cues.append((cur[0]["timestamp"][0], cur[-1]["timestamp"][1], " ".join(x["text"].strip() for x in cur)))
+            j = i
+            while j < len(resolved) and resolved[j] is None:
+                j += 1
+            left_t = resolved[i - 1][2] if i > 0 and resolved[i - 1] is not None else 0.0
+            right_t = resolved[j][1] if j < len(resolved) and resolved[j] is not None else max(left_t, hi)
+            right_t = max(left_t, right_t)
+            step = (right_t - left_t) / max(1, j - i)
+            for offset, k in enumerate(range(i, j)):
+                st = left_t + step * offset
+                en = right_t if k == j - 1 else left_t + step * (offset + 1)
+                resolved[k] = (ordered[k][0], st, max(st, en))
+            i = j
+        timed = [x for x in resolved if x is not None]
+        cues: list[tuple[float, float, str]] = []
+        cur: list[tuple[str, float, float]] = []
+        for item in timed:
+            if cur:
+                cand = _join_tokens([x[0] for x in cur] + [item[0]])
+                if (
+                    len(cand) > max_chars
+                    or (item[2] - cur[0][1]) > max_dur
+                    or cur[-1][0].endswith((".", "?", "!", "。", "？", "！"))
+                ):
+                    cues.append((cur[0][1], cur[-1][2], _join_tokens([x[0] for x in cur])))
+                    cur = [item]
+                    continue
+            cur.append(item)
+        if cur:
+            cues.append((cur[0][1], cur[-1][2], _join_tokens([x[0] for x in cur])))
 
     srt_lines = []
     vtt_lines = ["WEBVTT\n"]
     for idx, (st, en, txt) in enumerate(cues, 1):
         srt_lines.append(f"{idx}\n{_fmt_ts(st, ',')} --> {_fmt_ts(en, ',')}\n{txt}\n")
         vtt_lines.append(f"{_fmt_ts(st, '.')} --> {_fmt_ts(en, '.')}\n{txt}\n")
-    return "\n".join(srt_lines), "\n".join(vtt_lines)
+    return "\n".join(srt_lines), "\n".join(vtt_lines), len(timed)
 
 
 def render_word_diff_html(verbatim_text: str, clean_text: str) -> str:
@@ -195,16 +310,20 @@ def compare_modes(audio_path: str | None, language: str):
         per_chunk = processor.decode(out_c.sequences, skip_special_tokens=True)
         clean_text = processor.decode(out_c.sequences, skip_special_tokens=True, audio_chunk_index=idx_c)[0].strip()
 
+        align_lang = lang if lang is not None else _infer_align_lang(clean_text)
         aligned = processor.align_word_timestamps(
             per_chunk,
             out_c.alignment_logits,
             in_clean_dev["attention_mask"],
-            language=lang or "en",
+            language=align_lang,
             audio_chunk_index=idx_c,
         )
         entry = aligned[0] if isinstance(aligned, list) else aligned
-        words = entry.get("chunks", [])
-        srt_text, vtt_text = words_to_subtitles(words)
+        srt_text, vtt_text, word_count = words_to_subtitles(
+            entry,
+            fallback_text=clean_text,
+            duration_sec=dur,
+        )
 
         elapsed = round(time.perf_counter() - t0, 2)
         diff_html = render_word_diff_html(verbatim_text, clean_text)
@@ -219,7 +338,7 @@ def compare_modes(audio_path: str | None, language: str):
 
         meta = (
             f"Processed **{dur}s** audio in **{elapsed}s** on `{model.device}` using `{MODEL_ID}` "
-            f"({len(words)} timed words)."
+            f"({word_count} timed words, align_lang=`{align_lang or 'auto'}`)."
         )
         return meta, verbatim_text, clean_text, diff_html, srt_text, srt_file.name, vtt_file.name
     finally:
@@ -234,7 +353,7 @@ def run_forced_alignment(audio_path: str | None, script_text: str, language: str
     wav_path, dur = load_trimmed_16k(audio_path)
     try:
         processor, model = get_model()
-        lang = "en" if language == "auto" else language
+        lang = _infer_align_lang(script_text) if language == "auto" else language
         t0 = time.perf_counter()
         inputs = processor.apply_transcription_request(wav_path, language=lang)
         idx = inputs.get("audio_chunk_index")
@@ -256,14 +375,17 @@ def run_forced_alignment(audio_path: str | None, script_text: str, language: str
             audio_chunk_index=idx,
         )
         entry = aligned[0] if isinstance(aligned, list) else aligned
-        words = entry.get("chunks", [])
-        srt_text, _ = words_to_subtitles(words)
+        srt_text, _, word_count = words_to_subtitles(
+            entry,
+            fallback_text=script_text.strip(),
+            duration_sec=dur,
+        )
         srt_file = tempfile.NamedTemporaryFile(suffix=".srt", delete=False, mode="w", encoding="utf-8")
         srt_file.write(srt_text)
         srt_file.close()
         elapsed = round(time.perf_counter() - t0, 2)
         return (
-            f"Aligned **{len(words)} words** over **{dur}s** audio in **{elapsed}s** (encoder-only pass, no decoding).",
+            f"Aligned **{word_count} words** over **{dur}s** audio in **{elapsed}s** (encoder-only pass, no decoding).",
             srt_text,
             srt_file.name,
         )
