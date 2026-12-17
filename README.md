@@ -17,7 +17,9 @@ Solves the four gaps teams hit immediately when self-hosting the raw Hugging Fac
 
 ## Independent NVIDIA T4 (16 GB) Benchmark Summary
 
-Full ear-audited write-up, methodology, and public JSON: **[vocetext.com/blog/cohere-transcribe-2-vs-whisper-benchmark](https://vocetext.com/blog/cohere-transcribe-2-vs-whisper-benchmark)** (`benchmark/summary-2026-12-08.json`).
+Full ear-audited write-ups, methodology, and public JSON:
+- **[Cohere Transcribe 2.0 & Nano vs. Whisper T4 Benchmark (8 Dec 2026)](https://vocetext.com/blog/cohere-transcribe-2-vs-whisper-benchmark)** (`benchmark/summary-2026-12-08.json`)
+- **[Follow-up: Google Gemini Transcribe 1 vs. Cohere 2.0, Deepgram Nova-3 & Whisper (11 Dec 2026)](https://vocetext.com/blog/gemini-transcribe-1-vs-cohere-whisper-benchmark)** (`0.18%` speaker word error on Lancaster 2-speaker interview; `$0.18–$0.21/hr` list-price estimates)
 
 ### 1. Speed & Peak VRAM on 24-minute NASA Audio (Same Tesla T4 · FP16)
 
@@ -33,6 +35,7 @@ Full ear-audited write-up, methodology, and public JSON: **[vocetext.com/blog/co
 | --- | ---: | ---: | ---: | ---: |
 | **Cohere 2.0 (`verbatim`)** | **12.77%** | — | — | 14.1 s (T4) |
 | **Cohere 2.0 (`clean`) + SpeechBrain ECAPA-TDNN** *(Apache 2.0, n=2)* | **13.67%** | **2.77%** | 9 / 13 | 18.7 s (T4) |
+| **Google Gemini Transcribe 1** *(Paid API, auto speaker count, Dec 11 follow-up)* | 14.21% | **0.18%** | **13 / 13** | API |
 | **Whisper `large-v3-turbo`** *(same T4)* | 15.11% | — | — | 27.5 s (T4) |
 | **Deepgram Nova-3** *(VoceText Pro Nov baseline, `$0.312/hr`)* | 18.35% | 5.45% | 7 / 13 | 11.7 s |
 
@@ -51,7 +54,7 @@ Full ear-audited write-up, methodology, and public JSON: **[vocetext.com/blog/co
 | [`server/`](server/) | OpenAI-compatible `POST /v1/audio/transcriptions` FastAPI + Docker server (`SRT`, `VTT`, `verbose_json`, `verbatim`/`clean`, SpeechBrain/pyannote diarization) + `docker-compose.yml` with vLLM profile |
 | [`replicate/`](replicate/) | Ready-to-push **Replicate Cog** package (`cog.yaml` + `predict.py`) for pay-per-second serverless GPU API distribution |
 | [`apify/`](apify/) | Ready-to-push **Apify Actor** (`.actor/` + `src/main.py`) for batch public audio/video URL transcription → Dataset + Key-Value Store SRT/VTT |
-| [`hf-space-static/`](hf-space-static/) | **100% browser-local INT8 ONNX Static Space** (live at [`hexbuild/cohere-transcribe-2-nano-browser`](https://huggingface.co/spaces/hexbuild/cohere-transcribe-2-nano-browser)) — runs directly in visitor browsers with \$0 server cost |
+| [`hf-space-static/`](hf-space-static/) | **100% browser-local INT8 ONNX Static Space** (live at [`hexbuild/cohere-transcribe-2-nano-browser`](https://huggingface.co/spaces/hexbuild/cohere-transcribe-2-nano-browser)) — runs directly in visitor browsers with $0 server cost |
 | [`hf-space/`](hf-space/) | Optional Gradio GPU/ZeroGPU Space app (with Forced Alignment tab + 10 ms SRT download) |
 | [`benchmark/`](benchmark/) | Raw 8 Dec 2026 JSON benchmark scores (`summary-2026-12-08.json`) & reproduction guide |
 
@@ -93,6 +96,6 @@ docker compose --profile vllm up cohere-transcribe-vllm
 
 ## Live Browser Demo & Managed Web App
 
-- **Try 450M Nano locally in your browser (zero upload, \$0 cost):** [huggingface.co/spaces/hexbuild/cohere-transcribe-2-nano-browser](https://huggingface.co/spaces/hexbuild/cohere-transcribe-2-nano-browser)
-- **Need multi-hour audio/video files (up to 10 hours) without managing GPUs?** [VoceText](https://vocetext.com) extracts audio locally in the browser, runs cloud transcription, and exports watermark-free TXT, DOCX, SRT, VTT, and JSON (free 10 min/day with no sign-up).
-- **Read the full T4 benchmark & join the batch API beta waitlist:** [vocetext.com/blog/cohere-transcribe-2-vs-whisper-benchmark](https://vocetext.com/blog/cohere-transcribe-2-vs-whisper-benchmark)
+- **Try 450M Nano locally in your browser (zero upload, $0 cost):** [huggingface.co/spaces/hexbuild/cohere-transcribe-2-nano-browser](https://huggingface.co/spaces/hexbuild/cohere-transcribe-2-nano-browser)
+- **Need multi-hour audio/video files (up to 10 hours) without managing GPUs?** [VoceText](https://vocetext.com) extracts audio locally in the browser (no 25–200 MB file-size wall), runs cloud transcription, and exports watermark-free TXT, Word (DOCX), PDF, SRT, VTT, and JSON (**free 30 min/day with no sign-up**, 2×30 min/day with a free account, or a $5 one-time 7-Day Pass).
+- **Read the full benchmarks & join the batch API beta waitlist:** [Cohere 2.0 T4 Report](https://vocetext.com/blog/cohere-transcribe-2-vs-whisper-benchmark) · [Gemini Transcribe 1 Report](https://vocetext.com/blog/gemini-transcribe-1-vs-cohere-whisper-benchmark)
